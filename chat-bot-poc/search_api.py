@@ -3,11 +3,14 @@ Flask REST API for searching the categorized Milvus vector database.
 """
 
 import os
+import re
 import sys
+import json
 from typing import List, Dict, Optional
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 import numpy as np
+import requests
 
 # Import from AAAWebsiteBot
 from pymilvus import Collection
@@ -26,6 +29,9 @@ CORS(app)  # Enable CORS for all routes
 embedder = None
 categories = ["membership", "pricing", "services", "general"]
 COLLECTION_PREFIX = "aaa_website"
+GENESYS_API_URL = os.environ.get("GENESYS_API_URL")
+GENESYS_API_KEY = os.environ.get("GENESYS_API_KEY")
+GENESYS_CONFIDENCE_THRESHOLD = 0.95  # Threshold below which we consider handing off to agent
 
 
 def init_embedder():
@@ -33,6 +39,56 @@ def init_embedder():
     global embedder
     if embedder is None:
         embedder = ClipEmbedder(model_name=EMBED_MODEL)
+
+
+def is_agent_transfer_requested(query: str, payload: Dict) -> bool:
+    if payload.get("request_agent") or payload.get("human_requested") or payload.get("transfer_to_agent"):
+        return True
+
+    query_lower = (query or "").lower()
+    return bool(re.search(r"\b(talk to (an )?(agent|human|person)|agent|human|live person|customer service|support rep|someone who can help)\b", query_lower))
+
+
+def build_genesys_payload(query: str, confidence: float, results: List[Dict], context: Dict) -> Dict:
+    return {
+        "query": query,
+        "confidence": confidence,
+        "results": results,
+        "context": context,
+        "handoff_reason": "low_confidence" if confidence < GENESYS_CONFIDENCE_THRESHOLD else "agent_requested",
+    }
+
+
+def call_genesys_api(payload: Dict) -> Dict:
+    if not GENESYS_API_URL or not GENESYS_API_KEY:
+        return {
+            "status": "error",
+            "message": "Genesys API configuration is not set. Please set GENESYS_API_URL and GENESYS_API_KEY.",
+        }
+
+    headers = {
+        "Authorization": f"Bearer {GENESYS_API_KEY}",
+        "Content-Type": "application/json",
+    }
+
+    try:
+        response = requests.post(GENESYS_API_URL, headers=headers, json=payload, timeout=15)
+        response.raise_for_status()
+        return {"status": "success", "data": response.json()}
+    except requests.RequestException as e:
+        error_payload = {}
+        if getattr(e, "response", None) is not None:
+            try:
+                error_payload = e.response.json()
+            except ValueError:
+                error_payload = {"text": e.response.text}
+
+        return {
+            "status": "error",
+            "message": str(e),
+            "response": error_payload,
+            "status_code": getattr(getattr(e, "response", None), "status_code", None),
+        }
 
 
 @app.route("/api/search", methods=["GET", "POST"])
@@ -63,11 +119,15 @@ def search():
         top_k = data.get("top_k", 10)
         kind = data.get("kind")
         collection_name = data.get("collection_name", COLLECTION_PREFIX)
+        context = data.get("context", {}) or {}
+        agent_request = is_agent_transfer_requested(query, data)
     else:
         query = request.args.get("q")
         top_k = request.args.get("top_k", default=10, type=int)
         kind = request.args.get("kind")
         collection_name = request.args.get("collection_name", COLLECTION_PREFIX)
+        context = {}
+        agent_request = bool(request.args.get("request_agent") or request.args.get("human_requested"))
     
     if not query:
         return jsonify({"error": "Missing required parameter: q"}), 400
@@ -126,11 +186,35 @@ def search():
             
             formatted_results.append(item)
         
-        return jsonify({
-            "query": query,
-            "count": len(formatted_results),
-            "results": formatted_results
+        confidence = float(top_results[0]["score"]) if top_results else 0.0
+        handoff = confidence < GENESYS_CONFIDENCE_THRESHOLD or agent_request
+        print("handoff decision:", {
+            "confidence": confidence,
+            "threshold": GENESYS_CONFIDENCE_THRESHOLD,
+            "agent_request": agent_request,
+            "handoff": handoff
+
         })
+        genesys_response = None
+
+        response_payload = {
+            "query": query,
+            "confidence": confidence,
+            "agent_requested": agent_request,
+            "count": len(formatted_results),
+            "results": formatted_results,
+            "handoff": handoff,
+        }
+
+        if handoff:
+            genesys_payload = build_genesys_payload(query, confidence, formatted_results, context)
+            genesys_response = call_genesys_api(genesys_payload)
+            response_payload["genesys_response"] = genesys_response
+            print("Genesys API response:", genesys_response)
+
+
+            
+        return jsonify(response_payload)
     
     except Exception as e:
         return jsonify({"error": str(e)}), 500

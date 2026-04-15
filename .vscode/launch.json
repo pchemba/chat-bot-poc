@@ -1,0 +1,15 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Python: Debug WineChatBot",
+      "type": "python",
+      "request": "launch",
+      "program": "${workspaceFolder}/WineChatBot.py",
+      "console": "integratedTerminal",
+      "env": {
+        "GOOGLE_API_KEY": "your_key_here"
+      }
+    }
+  ]
+}
