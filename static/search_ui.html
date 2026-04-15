@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AAA Website Search</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 900px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 40px 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            font-weight: 700;
+        }
+
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.95;
+            font-weight: 300;
+        }
+
+        .search-section {
+            padding: 40px 30px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .search-box {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .search-input {
+            flex: 1;
+            padding: 14px 18px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: border-color 0.3s;
+        }
+
+        .search-input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .search-btn {
+            padding: 14px 32px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .search-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        .search-btn:active {
+            transform: translateY(0);
+        }
+
+        .search-btn.loading {
+            opacity: 0.7;
+            cursor: not-allowed;
+        }
+
+        .filters {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        .filter-group {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .filter-group label {
+            font-weight: 500;
+            color: #333;
+        }
+
+        .filter-select {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            background: white;
+            cursor: pointer;
+        }
+
+        .results-section {
+            padding: 40px 30px;
+        }
+
+        .results-info {
+            margin-bottom: 30px;
+            color: #666;
+            font-size: 0.95rem;
+        }
+
+        .results-info strong {
+            color: #333;
+        }
+
+        .result-item {
+            margin-bottom: 25px;
+            padding: 20px;
+            border: 1px solid #e8e8e8;
+            border-radius: 8px;
+            transition: all 0.3s;
+            background: #f9f9f9;
+        }
+
+        .result-item:hover {
+            border-color: #667eea;
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.15);
+            background: white;
+        }
+
+        .result-header {
+            display: flex;
+            gap: 15px;
+            align-items: flex-start;
+            margin-bottom: 12px;
+        }
+
+        .result-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            white-space: nowrap;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .badge-membership {
+            background: #e3f2fd;
+            color: #1976d2;
+        }
+
+        .badge-pricing {
+            background: #f3e5f5;
+            color: #7b1fa2;
+        }
+
+        .badge-services {
+            background: #e8f5e9;
+            color: #388e3c;
+        }
+
+        .badge-general {
+            background: #fff3e0;
+            color: #f57c00;
+        }
+
+        .badge-text {
+            background: #f5f5f5;
+            color: #424242;
+        }
+
+        .badge-image {
+            background: #fce4ec;
+            color: #c2185b;
+        }
+
+        .result-score {
+            font-size: 0.85rem;
+            color: #999;
+            font-weight: 500;
+        }
+
+        .result-title {
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: #333;
+            margin: 10px 0;
+            word-break: break-word;
+        }
+
+        .result-title a {
+            color: #667eea;
+            text-decoration: none;
+            transition: color 0.2s;
+        }
+
+        .result-title a:hover {
+            color: #764ba2;
+            text-decoration: underline;
+        }
+
+        .result-snippet {
+            color: #666;
+            font-size: 0.95rem;
+            line-height: 1.5;
+            margin: 12px 0;
+            padding: 12px;
+            background: white;
+            border-left: 3px solid #667eea;
+            border-radius: 4px;
+        }
+
+        .result-image {
+            margin: 12px 0;
+            max-width: 300px;
+            max-height: 200px;
+            border-radius: 6px;
+        }
+
+        .result-meta {
+            display: flex;
+            gap: 20px;
+            margin-top: 12px;
+            font-size: 0.9rem;
+            color: #888;
+            flex-wrap: wrap;
+        }
+
+        .result-url {
+            word-break: break-all;
+            font-family: 'Courier New', monospace;
+            font-size: 0.85rem;
+            color: #999;
+        }
+
+        .no-results {
+            text-align: center;
+            padding: 60px 30px;
+            color: #999;
+        }
+
+        .no-results svg {
+            width: 100px;
+            height: 100px;
+            margin-bottom: 20px;
+            opacity: 0.5;
+        }
+
+        .loading-spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .error-message {
+            background: #ffebee;
+            border: 1px solid #ef5350;
+            color: #c62828;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        @media (max-width: 600px) {
+            .header h1 {
+                font-size: 1.8rem;
+            }
+
+            .search-box {
+                flex-direction: column;
+            }
+
+            .filters {
+                flex-direction: column;
+            }
+
+            .filter-group {
+                flex-direction: column;
+                gap: 5px;
+            }
+
+            .result-header {
+                flex-direction: column;
+                gap: 8px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔍 AAA Website Search</h1>
+            <p>Search across Membership, Pricing, Services, and General Information</p>
+        </div>
+
+        <div class="search-section">
+            <div class="search-box">
+                <input 
+                    type="text" 
+                    id="searchInput" 
+                    class="search-input" 
+                    placeholder="Search for information... (e.g., 'roadside assistance', 'membership benefits')"
+                    autocomplete="off"
+                >
+                <button id="searchBtn" class="search-btn">Search</button>
+            </div>
+
+            <div class="filters">
+                <div class="filter-group">
+                    <label for="kindFilter">Content Type:</label>
+                    <select id="kindFilter" class="filter-select">
+                        <option value="">All</option>
+                        <option value="text">Text</option>
+                        <option value="image">Images</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <div class="results-section" id="resultsSection" style="display: none;">
+            <div id="resultsContainer"></div>
+        </div>
+    </div>
+
+    <script>
+        const apiUrl = "/api/search";
+        const searchInput = document.getElementById("searchInput");
+        const searchBtn = document.getElementById("searchBtn");
+        const kindFilter = document.getElementById("kindFilter");
+        const resultsSection = document.getElementById("resultsSection");
+        const resultsContainer = document.getElementById("resultsContainer");
+
+        // Handle search
+        async function performSearch() {
+            const query = searchInput.value.trim();
+            const kind = kindFilter.value;
+
+            if (!query) {
+                alert("Please enter a search query");
+                return;
+            }
+
+            // Show loading state
+            searchBtn.disabled = true;
+            searchBtn.innerHTML = '<span class="loading-spinner"></span> Searching...';
+            resultsSection.style.display = "block";
+            resultsContainer.innerHTML = '<p style="text-align: center; color: #999;">Searching...</p>';
+
+            try {
+                const params = new URLSearchParams({
+                    q: query,
+                    top_k: 20,
+                    ...(kind && { kind })
+                });
+
+                const response = await fetch(`${apiUrl}?${params}`);
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const data = await response.json();
+
+                if (data.error) {
+                    resultsContainer.innerHTML = `<div class="error-message">${data.error}</div>`;
+                } else {
+                    displayResults(data);
+                }
+            } catch (error) {
+                resultsContainer.innerHTML = `<div class="error-message">Error: ${error.message}</div>`;
+            } finally {
+                searchBtn.disabled = false;
+                searchBtn.textContent = "Search";
+            }
+        }
+
+        function displayResults(data) {
+            if (!data.results || data.results.length === 0) {
+                resultsContainer.innerHTML = `
+                    <div class="no-results">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <h3>No results found</h3>
+                        <p>Try a different search query or adjust your filters</p>
+                    </div>
+                `;
+                return;
+            }
+
+            let html = `<div class="results-info">Found <strong>${data.results.length}</strong> result(s) for "<strong>${escapeHtml(data.query)}</strong>"</div>`;
+
+            data.results.forEach((result, index) => {
+                const categoryBadgeClass = `badge-${result.category}`;
+                const kindBadgeClass = `badge-${result.kind}`;
+                const score = (result.score * 100).toFixed(1);
+
+                html += `
+                    <div class="result-item">
+                        <div class="result-header">
+                            <div>
+                                <span class="result-badge ${categoryBadgeClass}">${result.category}</span>
+                                <span class="result-badge ${kindBadgeClass}">${result.kind}</span>
+                            </div>
+                            <div class="result-score">Score: ${score}%</div>
+                        </div>
+                        
+                        <div class="result-title">
+                            <a href="${escapeHtml(result.page_url)}" target="_blank" rel="noopener noreferrer">
+                                ${escapeHtml(result.title || 'Untitled')}
+                            </a>
+                        </div>
+                `;
+
+                if (result.kind === 'text' && result.text_snippet) {
+                    html += `<div class="result-snippet">${escapeHtml(result.text_snippet)}</div>`;
+                } else if (result.kind === 'image') {
+                    html += `
+                        <img src="${escapeHtml(result.asset_url)}" alt="${escapeHtml(result.alt)}" class="result-image" onerror="this.style.display='none'">
+                        ${result.alt ? `<div class="result-snippet">Alt text: ${escapeHtml(result.alt)}</div>` : ''}
+                    `;
+                }
+
+                html += `
+                        <div class="result-meta">
+                            <span><strong>Page:</strong></span>
+                        </div>
+                        <div class="result-url">${escapeHtml(result.page_url)}</div>
+                    </div>
+                `;
+            });
+
+            resultsContainer.innerHTML = html;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // Event listeners
+        searchBtn.addEventListener("click", performSearch);
+        searchInput.addEventListener("keypress", (e) => {
+            if (e.key === "Enter") {
+                performSearch();
+            }
+        });
+
+        // Focus on search input on page load
+        window.addEventListener("load", () => {
+            searchInput.focus();
+        });
+    </script>
+</body>
+</html>
